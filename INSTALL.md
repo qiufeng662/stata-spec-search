@@ -58,7 +58,7 @@ agent 应自动加载本 skill 并开始探测本机 STATA。若没触发，检�
 ## 依赖
 
 - 本机已安装 STATA（任意版本，SE / MP / BE 均可），在常见路径或注册表可探测。
-- `reghdfe` + `ftools`（skill 会在缺失时自动 `ssc install`）。
+- `oneclickplus` 命令：skill 会在缺失时自动从 SSC 安装（`ssc install oneclickplus`），无需手动装。
 - 数据为 `.dta`，面板结构（个体 × 时间）。
 
 ## 触发词参考
