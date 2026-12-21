@@ -13,66 +13,77 @@ description: 当用户需要为 STATA 面板回归做 specification search / 极
 
 1. **数据**：`.dta` 文件路径，或直接上传
 2. **目标**：因变量是什么、核心解释变量是什么
-3. **期望**：系数方向（正/负）、显著性水平（默认 0.05）
+3. **期望**：系数方向（正/负）、显著性水平（默认 0.05），可选
 
-用户不需要写代码、不需要懂 STATA 命令。如果用户已有实证 do 文件，读它识别因变量、核心变量、控制变量、固定效应、标准误，转成 oneclickplus 的参数，原设定作为对照保留。
+候选控制变量、面板 ID、固定效应都不用用户说，skill 自己判断（见第一节）。用户已有实证 do 文件的，直接给路径，从中读取变量与设定。
 
-缺哪样问哪样，一次只问一个。数据路径和变量名齐了就直接开跑，不要反复确认。
+缺数据路径或因变量/核心变量名才问，一次只问一个。齐了就直接开跑，不反复确认。
 
-## 一、环境与依赖
+## 一、变量与设定自动识别
+
+跑之前先把这些定下来，不用问用户：
+
+1. **候选控制变量**：
+   - 有 do 文件 → 从回归式里读原有控制变量，作为候选
+   - 没有 → 取数据里除因变量、核心变量、个体 ID、时间 ID 外的全部数值变量
+2. **面板 ID**：从变量名猜——个体用 `firm` / `code` / `id` / `cusip` / `stkcd` 这类，时间用 `year` / `t` / `date`。猜不出且用户要固定效应时，才问是哪两列。
+3. **是否面板**：有个体 ID + 时间 ID 就是面板，用 `fe(individual)`；否则跳过高维固定效应选项。
+
+## 二、环境与依赖
 
 底层引擎是 `oneclickplus` 命令，必须先确保它可用。
 
-1. 定位本机 STATA：
-   - Windows：递归搜索 `C:\Program Files` 下 `Stata*` 目录的 `Stata*-64.exe`；查注册表 `HKLM:\SOFTWARE\Stata` 与 `WOW6432Node`。
+1. 定位本机 STATA，遍历所有常见盘符：
+   - Windows：对每个盘符 `C:\ D:\ E:\ ...` 递归搜 `Stata*-64.exe`；再查注册表 `HKLM:\SOFTWARE\Stata` 与 `WOW6432Node`。不要只搜 C 盘，STATA 常装在 D 盘。
    - macOS：`/Applications/Stata*/Stata*.app/Contents/MacOS/`。
    - Linux：`/usr/local/stata*/` 或 `which stata-mp stata-se stata`。
 2. 确认命令可用：在 Stata 里 `capture which oneclickplus`。没有就装，按这个顺序：
    - `ssc install oneclickplus, replace`
-   - 失败则 `net install oneclickplus, from("https://raw.githubusercontent.com/qiufeng662/StataOneClickPlus/main")`——注意这个源没有 pkg/toc，优先走 SSC 或让用户手动装
-   - SSC 和 GitHub 都装不上，才问用户，只问这一个问题
+   - SSC 装不上，才问用户，只问这一个问题
 3. 命令可用后，全程用它，不再自己生成 reghdfe 循环。
 
-## 二、执行流程
+## 三、执行流程
 
-1. **读数据**：`use` 数据，列出变量名，确认因变量、核心变量、候选控制变量存在。
-2. **预处理候选变量**：对用户指定的变量，生成 oneclickplus 搜索要用的衍生列——对数、asinh、滞后一期。用户数据里已经有就不重复生成。用最普通的 `gen`，不动样本行。
-3. **组装命令**：把用户给的信息映射成 oneclickplus 参数：
-
+1. **切到数据目录**：先 `cd` 到数据文件所在目录再跑。oneclickplus 的 `subset.dta` 和 `best_spec.do` 写在当前目录，切目录避免多次任务互相覆盖。
+2. **读数据**：`use` 数据，列出变量名，按第一节识别候选控制变量和面板 ID。
+3. **预处理候选列**：要生成滞后列时，先 `xtset 个体ID 时间ID`，再 `gen` 滞后一期；对数/asinh 用普通 `gen`。用户数据里已有的不重复生成。不动样本行。
+4. **分两轮跑**：
+   - **第一轮（默认）**：不带 `transform()`，只用原始变量 + 控制变量组合，跑 oneclickplus。若找到符合方向的显著规格，直接进入交付。
+   - **第二轮（需要才开）**：第一轮没有符合方向的显著规格，才加 `transform(basic)` 重跑；还不够就 `transform(all)`。开变换时告诉用户用了哪种函数形式，方便写论文时说明。
+5. **组装命令**：
    ```
-   oneclickplus 因变量 候选控制变量, core(核心变量) p(显著性) transform(basic) [其他选项]
+   oneclickplus 因变量 候选控制变量, core(核心变量) p(显著性) [其他选项]
    ```
-
    选项映射：
    - 用户要缩尾 → `winsor(5)` 或 `winsor(1)`
-   - 用户要固定效应、数据是面板 → `fe(individual) feid(个体ID)`，需要时加 `fetid(时间ID)`
-   - 用户要聚类稳健 → `cluster(聚类变量)`
-   - 用户给了权重 → `aw(权重变量)`
-   - 用户明确方向 → 用 `tail(one)`，并在结果里按方向筛
-4. **批处理运行**：
+   - 面板要固定效应 → `fe(individual) feid(个体ID)`，需要加 `fetid(时间ID)`
+   - 要聚类稳健 → `cluster(聚类变量)`
+   - 给了权重 → `aw(权重变量)`
+   - 明确方向 → `tail(one)`，结果按方向筛
+6. **批处理运行**：
    - Windows：`& "<Stata路径>" /e do "<do文件路径>"`
    - macOS / Linux：`"<stata>" -b do "<do文件路径>"`
-5. **取结果**：oneclickplus 会在屏幕打印规格数、显著数、最优组合的 t/p，并生成 `subset.dta` 和 `best_spec.do`。
-6. **按方向筛**：用户指定方向时，读 `subset.dta` 的 `positive` 字段：正向取 `positive==1`，负向取 `positive==0`。从筛完的规格里按 p 最小挑一组。
-7. **交付**：
+7. **取结果**：读屏幕输出和 `subset.dta`，拿到规格数、显著数、每个规格的系数/t/p/方向。
+8. **按方向筛**：用户指定方向时，读 `positive` 字段：正向取 `positive==1`，负向取 `positive==0`。从筛完的规格里按 p 最小挑一组。
+9. **交付**：
    - 报最优组合：因变量形式、核心变量形式、控制变量、t 值、p 值、方向
    - 给 `best_spec.do` 的复现代码
-   - 写一段"为什么选这组"的选取依据（见第四节）
+   - 写一段"为什么选这组"的选取依据（见第五节）
 
-## 三、自诊断
+## 四、自诊断
 
 出错自己排查，不抛给用户：
 
 - `r(111) variable not found` → 核对变量名大小写和拼写，改命令重跑
 - `r(198) invalid syntax` → 看 log 行号修选项写法
-- `r(199) unrecognized command: oneclickplus` → 回到第一节重装
+- `r(199) unrecognized command: oneclickplus` → 回到第二节重装
 - `r(601) file not found` → 修数据路径
 - `r(2000) no observations` → 检查滞后/缩尾造成的缺失，放宽后重跑
 - STATA 没探测到 → 问用户安装路径，只问这一个
 
 修复后重跑，最多 3 次。仍失败，输出最小可复现代码、完整错误和已排查项，再请用户介入。
 
-## 四、选取依据（skill 的核心价值）
+## 五、选取依据（skill 的核心价值）
 
 命令给出显著组合，但直接说"我搜出来的"没有说服力。skill 要把统计结果写成站得住的选取依据，交给用户写进论文：
 
@@ -82,13 +93,13 @@ description: 当用户需要为 STATA 面板回归做 specification search / 极
 
 这段是 oneclickplus 给不了的，也是这个 skill 存在的理由。只在用户要写作素材时输出，不要每次都堆。
 
-## 五、核验纪律
+## 六、核验纪律
 
 - 系数和 p 值必须来自 oneclickplus 的 Stata 实际输出，与 log 一致，不得编造
 - 报告搜索规格数和命中数，设定配方完整保留
 - 不做多重检验校正，不输出"校正后不显著"这类结论
 - 显著规格是候选，最终由用户结合理论判断
 
-## 六、用词规范
+## 七、用词规范
 
 全程用"模型选择 / 规格搜索 / 显著性识别 / 敏感性"，不用 p-hacking、操纵、伪造、挖掘等词。
