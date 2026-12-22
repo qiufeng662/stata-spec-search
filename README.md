@@ -1,13 +1,14 @@
 # stata-spec-search
 
-一个 Agent Skill（兼容 Claude Code / Codex CLI / opencode / Gemini CLI / DSH 等）。你说清数据、因变量、核心变量、想要的方向，它自动调用 oneclickplus 跑跨维度规格搜索，挑出显著组合，生成可复现代码和选取依据。
+一个 Agent Skill（兼容 Claude Code / Codex CLI / opencode / Gemini CLI / DSH 等）。你说清数据、因变量、核心变量、想要的方向，它自动把 oneclickplus 同步到 GitHub 最新版，跑跨维度规格搜索，挑出显著组合，生成可复现代码和选取依据。
 
-底层引擎是 [oneclickplus](https://github.com/qiufeng662/StataOneClickPlus)，已上 SSC。这个 skill 负责听懂需求、准备数据、翻译结果、写选取依据，不自己实现搜索引擎。
+底层引擎是 [oneclickplus](https://github.com/qiufeng662/StataOneClickPlus)，已上 SSC。每次执行前 skill 会核对 GitHub 与本地版本，GitHub 更新就自动下载覆盖到 Stata 个人目录，不受 SSC 审核周期限制。skill 负责听懂需求、准备数据、翻译结果、写选取依据，不自己实现搜索引擎。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## 更新日志
 
+- **2026-12-23（v2.1）**：每次执行前自动核对 GitHub 最新版 oneclickplus 并覆盖安装到 Stata 个人目录，不受 SSC 审核周期限制；新增必控变量 `always()` 识别与 `direction()` 方向筛选。
 - **2026-12-21（v2.0）**：底层引擎改为调用 oneclickplus（已上 SSC），不再自建 reghdfe 循环。新增：候选控制变量/面板 ID 自动识别、两轮搜索（先 raw 再开变换）、按系数方向筛选、选取依据生成。已发布到小红书 SkillHub（展示名「STATA实证规格搜索」）。
 - **v1.0**：自建 reghdfe 规格搜索引擎，遍历设定组合输出显著规格表。
 
@@ -18,10 +19,10 @@
 ## 工作流程
 
 1. 用户给数据路径、因变量、核心变量、期望方向
-2. agent 探测本机 STATA，确认 oneclickplus 可用，没有就装
-3. 读数据、识别变量、生成需要的候选列（对数/asinh/滞后）
-4. 组装命令调用 oneclickplus，跨控制变量、变换、缩尾、加权、聚类、单尾搜索
-5. 按方向筛结果，挑出最优组合
+2. agent 探测本机 STATA，核对 GitHub 最新版 oneclickplus，比本地新就自动下载覆盖安装
+3. 读数据、识别必控变量（`always()`）、自由候选、面板 ID、生成需要的候选列
+4. 组装命令调用 oneclickplus，先 raw 再按需开变量变换，按方向筛结果
+5. 挑出最优组合
 6. 交付：组合配方 + 复现代码 + 选取依据
 
 样本固定不动，只在设定层面搜索。
