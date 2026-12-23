@@ -49,8 +49,8 @@ SSC 更新周期较长，GitHub 是最新版来源。**每次执行任务前先�
 3. 查 GitHub 最新版：
    - 读取 `https://raw.githubusercontent.com/qiufeng662/StataOneClickPlus/main/oneclickplus.ado` 第一行版本号
    - 读取本地个人目录（或 `which oneclickplus` 指向的位置）的 ado 第一行版本号
-   - 版本相同或 GitHub 不可达 → 用本地版继续，不中断任务
-   - GitHub 更新 → 下载 `oneclickplus.ado` 和 `oneclickplus.sthlp` 覆盖到个人 ado 目录
+   - 只要两边内容不同（版本号或文件内容有差异），就下载 `oneclickplus.ado` 和 `oneclickplus.sthlp` 覆盖到个人 ado 目录；版本相同或 GitHub 不可达则用本地版继续，不中断任务
+   - 联动仓库固定只有 `StataOneClickPlus` 这一个，更新的固定是 `oneclickplus.ado` 与 `oneclickplus.sthlp` 两个文件，不需要按文件名推断版本
    - 个人目录优先级高于 SSC 的 plus 目录，覆盖后 `which oneclickplus` 自动指向新版
 4. 若本地和 GitHub 都没有 `oneclickplus`，才回退 `ssc install oneclickplus, replace`；SSC 也不行才问用户，只问这一个问题。
 
