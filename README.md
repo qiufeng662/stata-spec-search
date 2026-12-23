@@ -1,6 +1,6 @@
 # stata-spec-search
 
-一个 Agent Skill（兼容 Claude Code / Codex CLI / opencode / Gemini CLI / DSH 等）。你说清数据、因变量、核心变量、想要的方向，它自动把 oneclickplus 同步到 GitHub 最新版，跑跨维度规格搜索，挑出显著组合，生成可复现代码和选取依据。
+一个 Agent Skill（兼容 Claude Code / Codex CLI / opencode / Gemini CLI / DSH 等）。你说清数据、因变量、核心变量与理论预期方向，它自动把 oneclickplus 同步到 GitHub 最新版，在多维合理设定下做设定敏感性分析（EBA），输出全部规格的估计结果、稳健性诊断与可复现代码。
 
 底层引擎是 [oneclickplus](https://github.com/qiufeng662/StataOneClickPlus)，已上 SSC。每次执行前 skill 会核对 GitHub 与本地版本，GitHub 更新就自动下载覆盖到 Stata 个人目录，不受 SSC 审核周期限制。skill 负责听懂需求、准备数据、翻译结果、写选取依据，不自己实现搜索引擎。
 
@@ -22,7 +22,7 @@
 2. agent 探测本机 STATA，核对 GitHub 最新版 oneclickplus，比本地新就自动下载覆盖安装
 3. 读数据、识别必控变量（`always()`）、自由候选、面板 ID、生成需要的候选列
 4. 组装命令调用 oneclickplus，先 raw 再按需开变量变换，按方向筛结果
-5. 挑出最优组合
+5. 汇总全部规格的诊断结果，报告核心结论的稳健性分布
 6. 交付：组合配方 + 复现代码 + 选取依据
 
 样本固定不动，只在设定层面搜索。
@@ -37,14 +37,14 @@
 
 触发语：
 
-> 数据在 mydata.dta，因变量 roa，核心变量 dig，想要正向显著。
+> 数据在 mydata.dta，因变量 roa，核心变量 dig，做一下设定敏感性分析，理论预期正向。
 
-或："规格搜索" / "specification search" / "哪种设定下结果显著"。
+或："设定敏感性分析" / "specification search" / "极端边界分析 / EBA" / "稳健性检验"。
 
 ## 你会拿到什么
 
-1. 最优组合：因变量形式、核心变量形式、控制变量、t 值、p 值、方向
-2. `best_spec.do`：可复现代码，直接运行
+1. 基准规格与敏感性诊断：系数方向、显著性在全部设定下的稳健性分布
+2. `best_spec.do`：基准规格的可复现代码
 3. 选取依据：一段能写进论文的"为什么选这组"的说明
 
 ## 规格空间
@@ -82,7 +82,7 @@ stata-spec-search/
 
 ## 用词规范
 
-全程用"模型选择 / 规格搜索 / 显著性识别 / 敏感性"，不用 p-hacking、操纵、伪造、挖掘等词。
+全程使用"设定敏感性分析 / 稳健性检验 / 极端边界分析（EBA） / 模型选择"等计量经济学规范术语。
 
 ## License
 
